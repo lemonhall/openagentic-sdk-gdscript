@@ -14,14 +14,16 @@ var _model: String
 var _system_prompt: String = ""
 var _max_steps: int = 50
 var _hooks = null
+var _memory = null
 
-func _init(store, tool_runner, tools, provider, model: String, hooks = null) -> void:
+func _init(store, tool_runner, tools, provider, model: String, hooks = null, memory = null) -> void:
 	_store = store
 	_tool_runner = tool_runner
 	_tools = tools
 	_provider = provider
 	_model = model
 	_hooks = hooks
+	_memory = memory
 
 func set_system_prompt(prompt: String) -> void:
 	_system_prompt = prompt
@@ -259,6 +261,10 @@ func _build_system_preamble(save_id: String, npc_id: String) -> String:
 	var npc_sum := _load_optional_text(_OAPaths.npc_summary_path(save_id, npc_id))
 	if npc_sum != "":
 		parts.append("NPC summary:\n" + npc_sum)
+	if _memory != null and typeof(_memory) == TYPE_OBJECT and _memory.has_method("render_context"):
+		var mem_txt := str(_memory.call("render_context")).strip_edges()
+		if mem_txt != "":
+			parts.append("Memory:\n" + mem_txt)
 	var skill_names: Array[String] = _OASkills.list_skill_names(save_id, npc_id)
 	if skill_names.size() > 0:
 		var blocks: Array[String] = []

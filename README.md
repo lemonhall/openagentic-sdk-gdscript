@@ -101,6 +101,40 @@ await OpenAgentic.run_npc_turn("npc_blacksmith_001", "Hello", func(ev: Dictionar
 )
 ```
 
+### Direct DeepSeek / OpenAI-compatible Chat Completions provider
+
+The runtime also ships a direct Chat Completions provider (no proxy required), usable with DeepSeek and other OpenAI-compatible vendors:
+
+```gdscript
+OpenAgentic.configure_deepseek(
+	"https://api.deepseek.com/chat/completions",
+	"deepseek-flash",
+	api_key,
+	1.0,   # temperature
+	260    # max_tokens
+)
+```
+
+The provider translates OpenAgentic's Responses-style input into `messages`/`tools`, streams `delta.content` back as `text_delta`, accumulates `tool_calls`, and reports transport/model errors through `done(error=...)`. Hosts can also assign any custom provider object with `stream(req, on_event)` to `OpenAgentic.provider`. Both bundled providers use `OAHttpConnect` to prefer IPv4 and preserve the original hostname for TLS SNI/certificate checks (a Godot 4.7 `HTTPClient` workaround for unreachable-IPv6 stalls).
+
+### Agent memory (OAMemoryBank)
+
+`OAMemoryBank` is a game-agnostic memory engine with decaying events, permanent milestones and deliberate notes:
+
+```gdscript
+# Keep data in your own save dictionary (recommended: rolls back with the save).
+var bank := OAMemoryBank.new(character_save.get("memory", {}))
+bank.record_event("combat", "Defeated the first boss", 4, {"area": "Cave"})
+bank.record_milestone("boss_first_cave", "First boss defeated", 4, "Cave")
+bank.remember_note("Player is afraid of spiders", 3)  # rate-limited; 2..4 importance
+character_save["memory"] = bank.data
+
+# Inject the rendered memory block into the system preamble automatically.
+OpenAgentic.memory = bank
+```
+
+Defaults: importance 1/2/3/4 half-lives are 8 min / 45 min / 12 h / 30 days, events are pruned below strength 0.05 and rendered below 0.12; up to 80 events / 80 milestones are stored. All limits, half-lives and labels are configurable through the constructor config. Hosts decide what to record and when; recording an event never calls the model. `save_file(path)` / `load_file(path, config)` provide optional standalone JSON persistence, while passing an existing Dictionary keeps the memory inside the host's own save data. Alternatively call `bank.render_context()` yourself or use `bank.data` via hooks.
+
 ## Proxy requirement (SSE)
 
 The client does **not** store a long-lived OpenAI API key. It calls your proxy endpoint:
@@ -299,4 +333,3 @@ Side project built on top of the TS stack:
 - Rust (systems + embedded/CLI)
 
 The exact feature distribution may evolve, but the goal is consistent: **safe agent runtimes with strong, traceable tests**.
-

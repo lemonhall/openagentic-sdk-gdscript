@@ -12,6 +12,7 @@ var _auth_token: String
 var _auth_is_bearer: bool
 
 const _OASseParserScript := preload("res://addons/openagentic/providers/OASseParser.gd")
+const _OAHttpConnect := preload("res://addons/openagentic/core/OAHttpConnect.gd")
 var _parser = _OASseParserScript.new()
 
 func _test_decode_lines_from_chunks(chunks: Array) -> PackedStringArray:
@@ -75,10 +76,12 @@ func _parse_base_url(url: String) -> Dictionary:
 func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
-func _headers() -> PackedStringArray:
+func _headers(host_header_value: String = "") -> PackedStringArray:
 	var out := PackedStringArray()
 	out.append("content-type: application/json")
 	out.append("accept: text/event-stream")
+	if host_header_value != "":
+		out.append("host: " + host_header_value)
 
 	var h := _auth_header if _auth_header != "" else ""
 	if _auth_token != "":
@@ -116,25 +119,30 @@ func stream(req: Dictionary, on_event: Callable) -> void:
 
 	var body := JSON.stringify(payload)
 	var client := HTTPClient.new()
-	var tls := TLSOptions.client() if scheme == "https" else null
-	var err := client.connect_to_host(host, port, tls)
+	var connect_host := _OAHttpConnect.resolve_ipv4(host)
+	var tls = _OAHttpConnect.tls_options(scheme, host, connect_host)
+	var err := client.connect_to_host(connect_host, port, tls)
 	if err != OK:
 		push_error("OAOpenAIResponsesProvider: connect failed: %s" % err)
 		on_event.call({"type": "done", "error": "connect_failed"})
 		return
 
+	var t0 := Time.get_ticks_msec()
 	while true:
 		client.poll()
 		var st := client.get_status()
 		if st == HTTPClient.STATUS_CONNECTED:
 			break
-		if st == HTTPClient.STATUS_CANT_CONNECT or st == HTTPClient.STATUS_CONNECTION_ERROR:
+		if st == HTTPClient.STATUS_CANT_CONNECT or st == HTTPClient.STATUS_CONNECTION_ERROR or st == HTTPClient.STATUS_TLS_HANDSHAKE_ERROR:
 			push_error("OAOpenAIResponsesProvider: connection error")
 			on_event.call({"type": "done", "error": "connection_error"})
 			return
+		if Time.get_ticks_msec() - t0 > 15000:
+			on_event.call({"type": "done", "error": "connect_timeout"})
+			return
 		await _tree().process_frame
 
-	var req_err := client.request(HTTPClient.METHOD_POST, path, _headers(), body)
+	var req_err := client.request(HTTPClient.METHOD_POST, path, _headers(_OAHttpConnect.host_header(host, scheme, port)), body)
 	if req_err != OK:
 		push_error("OAOpenAIResponsesProvider: request failed: %s" % req_err)
 		on_event.call({"type": "done", "error": "request_failed"})

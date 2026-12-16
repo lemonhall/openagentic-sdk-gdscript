@@ -6,6 +6,7 @@ const _SessionStoreScript := preload("res://addons/openagentic/core/OAJsonlNpcSe
 const _ToolRunnerScript := preload("res://addons/openagentic/core/OAToolRunner.gd")
 const _AgentRuntimeScript := preload("res://addons/openagentic/runtime/OAAgentRuntime.gd")
 const _OpenAIProviderScript := preload("res://addons/openagentic/providers/OAOpenAIResponsesProvider.gd")
+const _DeepSeekProviderScript := preload("res://addons/openagentic/providers/OADeepSeekChatProvider.gd")
 const _OAPaths := preload("res://addons/openagentic/core/OAPaths.gd")
 const _OATavilyConfig := preload("res://addons/openagentic/core/OATavilyConfig.gd")
 const _OATavilyConfigStore := preload("res://addons/openagentic/core/OATavilyConfigStore.gd")
@@ -16,6 +17,7 @@ var save_id: String = ""
 var provider = null
 var model: String = ""
 var system_prompt: String = ""
+var memory = null  # optional OAMemoryBank (or any object with render_context() -> String)
 var tools = _ToolRegistryScript.new()
 var permission_gate = _PermissionGateScript.new()
 var hooks = _HookEngineScript.new()
@@ -25,6 +27,12 @@ func set_save_id(id: String) -> void:
 
 func configure_proxy_openai_responses(base_url: String, model_name: String, auth_header: String = "", auth_token: String = "", is_bearer: bool = true) -> void:
 	provider = _OpenAIProviderScript.new(base_url, auth_header, auth_token, is_bearer)
+	model = model_name
+
+func configure_deepseek(base_url: String, model_name: String, api_key: String, temperature: float = 1.0, max_tokens: int = 260) -> void:
+	# Direct OpenAI-compatible Chat Completions provider (no proxy required).
+	# Also works with other compatible vendors when given their base_url/model.
+	provider = _DeepSeekProviderScript.new(base_url, api_key, temperature, max_tokens)
 	model = model_name
 
 func register_tool(tool) -> void:
@@ -110,6 +118,6 @@ func run_npc_turn(npc_id: String, user_text: String, on_event: Callable) -> void
 			"allow_private_networks": false,
 		}
 	, hooks)
-	var rt = _AgentRuntimeScript.new(store, runner, tools, provider, model, hooks)
+	var rt = _AgentRuntimeScript.new(store, runner, tools, provider, model, hooks, memory)
 	rt.set_system_prompt(system_prompt)
 	await rt.run_turn(npc_id, user_text, on_event, save_id)
