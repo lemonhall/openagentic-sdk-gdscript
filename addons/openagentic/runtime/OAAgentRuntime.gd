@@ -354,7 +354,10 @@ func run_turn(npc_id: String, user_text: String, on_event: Callable, save_id: St
 
 		var tool_calls: Array = []
 		var parts: Array[String] = []
-		var provider_error: String = ""
+		# GDScript lambdas capture local vars by value: assigning a captured
+		# String inside the callback below never reached the outer variable, so
+		# every provider error was mislabeled as no_output. Keep it in an Array.
+		var provider_error_box: Array = [""]
 
 		var req := {"model": _model, "input": input_items, "tools": _tool_schemas(ctx), "stream": true}
 		if instructions != "":
@@ -380,7 +383,7 @@ func run_turn(npc_id: String, user_text: String, on_event: Callable, save_id: St
 				if typeof(tc0) == TYPE_DICTIONARY:
 					tool_calls.append(tc0)
 			elif t == "done" and typeof(mev.get("error", null)) == TYPE_STRING:
-				provider_error = String(mev.error)
+				provider_error_box[0] = String(mev.error)
 		)
 
 		if tool_calls.size() > 0:
@@ -389,6 +392,7 @@ func run_turn(npc_id: String, user_text: String, on_event: Callable, save_id: St
 			continue
 
 		if parts.size() == 0:
+			var provider_error := str(provider_error_box[0])
 			var stop := "no_output" if provider_error == "" else "provider_error"
 			var final0 := {"type": "result", "final_text": "", "stop_reason": stop, "ts": _now_ms()}
 			if provider_error != "":
