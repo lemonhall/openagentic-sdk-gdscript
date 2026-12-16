@@ -10,6 +10,8 @@
 - 流式输出：通过 **OpenAI Responses 兼容的 SSE**（走你自己的代理）产生 `assistant.delta`
 - 工具调用闭环：工具注册表 → 权限门禁 → 工具执行器（tool runner）
 - “shadow workspace”：所有 AI 相关文件都落在 `user://` 的存档目录里（不做 import/commit 工作流）
+- **DeepSeek / OpenAI 兼容 Chat Completions Provider**：不经过代理直连（`OpenAgentic.configure_deepseek(...)`）
+- **`OAMemoryBank` 通用游戏 Agent 记忆**：可配置半衰期的衰减事件、永久里程碑、限流主动笔记
 
 ## 截图
 
@@ -21,11 +23,21 @@
 
 ## 状态
 
-v1 早期最小闭环已实现，API 可能会频繁调整。
+**v0.2.0（2026-12-16）**。Godot Asset Library 上已过审的条目仍是 `0.1.0`（指向旧提交）；本仓库是当前源码。核心运行时与 demo 在 **Godot 4.7.2** 上测试通过（项目最初在 Godot 4.6 上开发）。API 仍可能调整。
+
+### 0.2.0 新增
+
+- `OADeepSeekChatProvider`：OpenAI 兼容 Chat Completions 直连 Provider（DeepSeek 及兼容服务），无需本地 proxy。`OpenAgentic.configure_deepseek(base_url, model_name, api_key, temperature=1.0, max_tokens=260)` 即可配置。
+- `OAHttpConnect`：Godot 4.7.2 `HTTPClient` 的 IPv4 优先 + TLS SNI/原域名证书校验 + `Host` 头助手；DeepSeek Provider 和 OpenAI Responses Provider 共用它，后者也补了连接超时与 TLS 错误处理。
+- `OAMemoryBank`：通用游戏 Agent 记忆库——衰减事件、永久里程碑、主动笔记（每日上限、5 分钟去重）、剪枝/渲染预算、自定义标签与时钟、可选 JSON 或宿主存档 Dictionary 持久化。
+- 运行时：`OpenAgentic.memory = bank` 后自动把 `render_context()` 拼进 system preamble；`OAAgentRuntime` 构造参数新增可选 `memory`。
+- 修复：provider 回调里给局部 `String` 赋的错误值因 GDScript lambda 按值捕获而丢失，之前统一显示成 `no_output`；现在返回 `provider_error` 并保留原文。
 
 ## 仓库内容（包含什么）
 
 - **OpenAgentic 运行时插件**（`addons/openagentic/`）：Agent runtime loop + session store + tools + workspace FS 沙盒（不提供 Bash tool）
+- **Provider**（`addons/openagentic/providers/`）：`OAOpenAIResponsesProvider`（经代理的 Responses SSE）与 `OADeepSeekChatProvider`（直连 OpenAI 兼容 Chat Completions）
+- **记忆库**（`addons/openagentic/memory/`）：`OAMemoryBank`
 - **VR Offices（3D demo）**（`vr_offices/`）：多 NPC 编排、技能安装/教学、持久化、media/IRC 集成
 - **IRC demo**（`demo_irc/`）：一个最小的 IRC 相关示例工程
 - **可选本地服务**：
@@ -49,7 +61,7 @@ v1 早期最小闭环已实现，API 可能会频繁调整。
 
 ## 运行环境
 
-- Godot **4.x**（本仓库以 **4.6** 为主要测试版本）
+- Godot **4.7.2** 推荐（当前测试版本；项目最初在 4.6 上开发）
 - 如需使用内置本地 proxy：Node.js 18+
 
 ## 落盘结构（按存档隔离）
@@ -100,6 +112,55 @@ await OpenAgentic.run_npc_turn("npc_blacksmith_001", "你好", func(ev: Dictiona
 	print(ev)
 )
 ```
+
+### DeepSeek / OpenAI 兼容 Chat Completions Provider
+
+文件：`addons/openagentic/providers/OADeepSeekChatProvider.gd`（`class_name OADeepSeekChatProvider`）。直连 `POST .../chat/completions`，不走本地 Responses proxy；适用于 DeepSeek（`https://api.deepseek.com/chat/completions`，如 `deepseek-flash` / `deepseek-chat`）及其他 OpenAI 兼容供应商。
+
+```gdscript
+# 一行配置 provider + model：
+OpenAgentic.configure_deepseek(
+	"https://api.deepseek.com/chat/completions",
+	"deepseek-flash",
+	api_key,
+	1.0,   # temperature
+	260    # max_tokens
+)
+```
+
+- `base_url` 可给完整 `/chat/completions`、`/v1` 基地址或域名；缺少 `/chat/completions` 会自动补上。API Key 只保存在内存，用 `Authorization: Bearer ...` 发送，宿主要自己负责不打印它。
+- `max_tokens` 默认 260（构造参数或 `provider.max_tokens` 可改）。推理模型的 reasoning + 正式回答共用这个额度；若经常出现 `empty_output(finish=...,reasoning_chars=...)`，可调大。`temperature` 默认 1.0。
+- 输入转换：`instructions` → `system` 消息；user/assistant 文本 → 对应 role；Responses `function_call` → `assistant.tool_calls`（同一轮多个调用合并在一条）；`function_call_output` → `role: "tool"` + `tool_call_id`；Responses 工具 schema → `{type:"function", function:{...}}`。
+- 流式回复：`delta.content` → `text_delta`；`delta.tool_calls` 分片累积参数后 → `tool_call`；结束发送 `done`；也支持非流式 JSON fallback。
+- 错误原因（`done.error`，runtime 现在会原样带回 `stop_reason: "provider_error"` + `error`）：`missing_api_key`、`connect_failed`、`connection_error`（含 TLS 握手失败）、`connect_timeout`、`request_failed`、`no_response`、`http_<status>: ...`、上游 API 错误、`invalid_response`、`empty_output(...)`。
+- 任何实现 `stream(req: Dictionary, on_event: Callable)` 的对象都可以赋给 `OpenAgentic.provider`。
+
+**`OAHttpConnect`（`core/OAHttpConnect.gd`）**：Godot 4.7.2 的 `HTTPClient` 直接用域名连接 `api.deepseek.com` 时可能先选到不可达 IPv6，卡在 `CONNECTING` 直到 15 秒超时。现在 `resolve_ipv4(host)` 优先解析 IPv4，连接 IPv4 地址；`tls_options()` 保留原域名做 TLS SNI/证书校验（`TLSOptions.client(null, hostname)`），`host_header()` 生成带原域名的 `Host` 头。两个内置 Provider 共用它；`OAOpenAIResponsesProvider` 也补了 15 秒连接超时和 TLS 握手错误处理。
+
+### 通用记忆库 `OAMemoryBank`
+
+文件：`addons/openagentic/memory/OAMemoryBank.gd`（`class_name OAMemoryBank`）。不依赖具体游戏的类/存档/模型；宿主决定“记什么、什么时候保存、怎么措辞、渲染成什么语言”，库负责衰减、里程碑、笔记、剪枝和渲染。**记录记忆绝不调用 LLM，不会触发轮次或回复。**
+
+```gdscript
+# 推荐：数据放在宿主自己的存档 Dictionary 里（随存档回滚）。bank 会原地修改它。
+var bank := OAMemoryBank.new(character_save.get("memory", {}))
+bank.record_event("combat", "击败了第一个首领", 4, {"area": "洞穴"})
+bank.record_milestone("boss_first_cave", "首次击败首领：洞穴领主", 4, "洞穴")
+bank.remember_note("玩家说他怕蜘蛛", 3)
+character_save["memory"] = bank.data
+
+# 可选：自动注入每次 system preamble 的 "Memory:\n..." 区块：
+OpenAgentic.memory = bank
+```
+
+- 数据结构：`data.events` 是事件数组，字段 `kind`、`importance`（1..4）、`ts`（Unix 秒）、`text`（≤180 字）以及传入的 `extra`（如 `area`、`count`、`quest`，会平铺进事件）；`data.milestones` 是 `key -> {text, importance, area, ts}` 的字典，同 key 先到先得。`kind == "note"` 是主动笔记：`remember_note(text, importance=3, area="")` 会修剪/规范化文本（≤200 字）、限制 importance 到 `note_min_importance..4`、`note_dedupe_window` 秒内相同文本只刷新时间戳、受滚动 24 小时 `note_daily_cap` 限制。
+- 衰减公式：`strength = 0.5 ^ (age_seconds / half_life[importance])`。默认半衰期：1 → 480 秒（8 分钟，琐事）；2 → 2700 秒（45 分钟，稀有掉落/升级等）；3 → 43200 秒（12 小时，精英/套装/重要约定）；4 → 2592000 秒（30 天，首领/暗金/符文之语/任务）。里程碑永久不衰减。
+- 预算默认：强度 <0.05 剪掉；<0.12 不展示；事件最多 80 条、里程碑最多 80 个；每次渲染最多 12 条事件 + 10 条里程碑，最多 1400 字符。事件按强度→时间排序；里程碑按 importance→时间排序，先渲染。`labels` 可本地化标题/年龄/笔记前缀/区域格式。
+- 配置键：`half_life`、`prune_below`、`render_below`、`max_events`、`max_milestones`、`max_render_events`、`max_render_milestones`、`max_render_chars`、`note_min_importance`、`note_daily_cap`、`note_dedupe_window`、`labels`、`clock`（可选 Callable，返回 Unix 秒，用于测试/游戏内时间）。
+- API：`record_event(kind, text, importance=1, extra={}, ts=-1.0)`、`record_milestone(key, text, importance=3, area="", ts=-1.0)`、`has_milestone(key)`、`remember_note(...)`、`decay_strength(event, at=-1.0)`、`prune(at=-1.0)`、`render_context(max_chars=-1)`、`events()`、`milestones()`、`clear()`、`snapshot()`、`snapshot_milestones()`、`to_dict()`、`save_file(path)`、静态 `load_file(path, config={})`。不调用 `save_file`/`load_file` 时不做任何文件 I/O；传已有 Dictionary 给 `new()` 时数据留在宿主存档里。
+- runtime 注入：`OpenAgentic.memory = bank` 后，`OAAgentRuntime._build_system_preamble()` 会在 system prompt、world/NPC 摘要之后、技能之前追加 `Memory:\n<render_context()>`。`OAAgentRuntime._init(store, runner, tools, provider, model, hooks = null, memory = null)` 也接受 memory。autoload 上只有一个 `memory`；多 NPC/多存档游戏请按当前 save/NPC 创建并切换 bank，或在宿主自己的 prompt builder 调用 `render_context()`（同时不要再设置 `OpenAgentic.memory`，避免重复）。旧的 `memory/summary.txt` 仍独立可用。
+
+测试：`tests/addons/openagentic/test_memory_bank.gd`（事件/里程碑/笔记/衰减/自定义中文 labels/每日上限/JSON 往返/runtime preamble 注入）、`test_chat_completions_provider.gd`（消息与工具转换、`configure_deepseek`、`Host` 头）、`test_agent_runtime_provider_error.gd`（错误原文保留）；均通过。
 
 ## 代理要求（SSE）
 

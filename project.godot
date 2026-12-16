@@ -15,8 +15,9 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="openagentic-sdk-gdscript"
+config/version="0.2.0"
 run/main_scene="res://vr_offices/VrOffices.tscn"
-config/features=PackedStringArray("4.6")
+config/features=PackedStringArray("4.7")
 
 [autoload]
 
