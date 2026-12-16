@@ -1,6 +1,11 @@
 # Normalize line endings for all files that Git considers text files.
 * text=auto eol=lf
 
-# Dev-only local zips (keep out of Asset Library ZIP downloads if tracked).
-Office\\ Pack-glb.zip export-ignore
-kenney_*.zip export-ignore
+# Godot Asset Library / GitHub source archives: ship only the OpenAgentic addon
+# plus the license. Demos, tests, docs, screenshots and the separate irc_client
+# addon stay in git (and in normal clones) but are not part of the asset ZIP.
+/** export-ignore
+/addons !export-ignore
+/addons/openagentic !export-ignore
+/addons/openagentic/** !export-ignore
+/LICENSE !export-ignore

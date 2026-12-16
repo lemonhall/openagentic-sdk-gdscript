@@ -58,6 +58,7 @@
 
 - 如果你只想要 **插件本体**：把 `addons/openagentic/` 复制进你的项目并添加 Autoload。
 - 如果你想直接跑 **demo**：打开本工程，运行“Demo”章节里列出的场景即可。
+- Asset Library / GitHub 源码 ZIP 已用 `.gitattributes` 裁剪为只含 `addons/openagentic/` 与许可证；demo、测试、文档、截图以及 IRC demo 用的独立 `addons/irc_client` 仍留在 git 里，但不会进入插件包。
 
 ## 运行环境
 

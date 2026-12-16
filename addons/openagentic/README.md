@@ -11,6 +11,7 @@
 - **`memory/OAMemoryBank.gd`** — game-agent memory: decaying events, permanent milestones, deliberate notes
 - `core/OAHttpConnect.gd` — shared IPv4-first connect + TLS SNI + Host header helper for providers (Godot 4.7.2 workaround)
 - Hooks: before/after turn and before/after tool use (`hooks/OAHookEngine.gd`)
+- Asset Library / GitHub source ZIPs ship only `addons/openagentic/` + `LICENSE`; demos, tests and the separate `addons/irc_client` stay in git but are not part of the asset archive.
 
 ## File map
 

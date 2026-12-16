@@ -57,6 +57,7 @@ This repository is a full Godot project.
 
 - If you want **only the addon**, copy `addons/openagentic/` into your own project and add the Autoload.
 - If you want the **demos**, open this project and run one of the scenes listed in the “Demo” section.
+- Asset Library / GitHub source ZIP archives are trimmed by `.gitattributes` to contain only `addons/openagentic/` plus the license. The demos, tests, docs, screenshots and the separate `addons/irc_client` (used by the IRC demo) stay in git but are not shipped in the asset archive.
 
 ## Requirements
 
