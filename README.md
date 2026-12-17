@@ -22,7 +22,7 @@ Runtime-first **Godot 4** addon that ports the core loop of `openagentic-sdk-ts`
 
 ## Status
 
-**v0.2.0 (2026-12-16)**. The approved Godot Asset Library entry is still version `0.1.0` (pinned to an older commit); this repository is the current source. Core runtime and demos are tested on **Godot 4.7.2** (the project was originally developed on Godot 4.6). API is still evolving.
+**v0.2.1 (2026-12-17)**. Submitted to the new **Godot Asset Store** as [OpenAgentic for Godot](https://store.godotengine.org/asset/lemonhall/openagentic-godot) (pending review). v0.2.1 only adds `plugin.cfg` and a no-op editor plugin marker for the store package; the runtime is unchanged from 0.2.0. The old Asset Library entry is still version `0.1.0` (pinned to an older commit); this repository is the current source. Core runtime and demos are tested on **Godot 4.7.2** (the project was originally developed on Godot 4.6). API is still evolving.
 
 ### What's new in 0.2.0
 
@@ -51,13 +51,14 @@ Copy `addons/openagentic/` into your Godot project and enable it by adding an Au
 - Autoload name: `OpenAgentic`
 - Script: `res://addons/openagentic/OpenAgentic.gd`
 
-## Using from the Godot Asset Library
+## Using from the Godot Asset Store / Asset Library
 
 This repository is a full Godot project.
 
 - If you want **only the addon**, copy `addons/openagentic/` into your own project and add the Autoload.
 - If you want the **demos**, open this project and run one of the scenes listed in the “Demo” section.
-- Asset Library / GitHub source ZIP archives are trimmed by `.gitattributes` to contain only `addons/openagentic/` plus the license. The demos, tests, docs, screenshots and the separate `addons/irc_client` (used by the IRC demo) stay in git but are not shipped in the asset archive.
+- The Godot Asset Store package is `addons/openagentic/` only (plugin marker, runtime, README and LICENSE). The demos, tests, docs, screenshots and the separate `addons/irc_client` (used by the IRC demo) stay in git but are not shipped in the asset archive. GitHub source ZIP archives are trimmed by `.gitattributes` the same way.
+- The addon is a runtime library: adding the `OpenAgentic` Autoload is required; enabling the plugin in Project Settings is optional and adds no editor UI.
 
 ## Requirements
 

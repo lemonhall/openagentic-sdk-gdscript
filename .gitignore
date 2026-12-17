@@ -3,6 +3,7 @@
 *.import
 *.tmp
 *.log
+dist/
 
 # Python
 __pycache__/
