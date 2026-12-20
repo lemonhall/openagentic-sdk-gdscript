@@ -296,7 +296,7 @@ Demo 可通过环境变量配置：
 
 ## 许可证
 
-本仓库的代码以 **Apache-2.0** 许可协议发布（见 `LICENSE`）。
+本仓库的代码以 **MIT + NO CLAUDE License（MITNC-1.0）** 许可协议发布（见 `LICENSE`；上游：https://github.com/the-shop/mitnc）。
 
 第三方资源可能有各自的许可协议：
 

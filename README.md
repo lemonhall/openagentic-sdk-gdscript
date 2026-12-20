@@ -389,7 +389,7 @@ Optional environment variables for the demo:
 
 ## License
 
-Code in this repository is licensed under **Apache-2.0** (see `LICENSE`).
+Code in this repository is licensed under the **MIT + NO CLAUDE License (MITNC-1.0)** (see `LICENSE`; upstream: https://github.com/the-shop/mitnc).
 
 Third-party assets may have their own licenses:
 

@@ -6,7 +6,7 @@
 - **URL slug**: openagentic-godot
 - **Publisher**: LemonHall (`lemonhall`)
 - **Type**: Addon (tools, assets, etc.)
-- **License**: Apache-2.0
+- **License**: MITNC-1.0
 - **Source**: https://github.com/lemonhall/openagentic-sdk-gdscript
 - **Documentation URL**: https://github.com/lemonhall/openagentic-sdk-gdscript#readme
 - **Minimum required Godot version**: 4.7.2
@@ -75,7 +75,7 @@ Godot 4.7.2 or newer. API-key based providers need network access; no key is bun
 
 **License**
 
-Apache-2.0. Third-party assets used only by the repository demos (for example Kenney CC0 art) are not included in the addon archive.
+MITNC-1.0. Third-party assets used only by the repository demos (for example Kenney CC0 art) are not included in the addon archive.
 
 ## Tags
 
@@ -98,7 +98,7 @@ Checked "This asset uses AI generated assets and/or code."
 
 AI usage explanation (≤256 characters):
 
-> AI-assisted: the framework code, docs and store thumbnail were produced with AI assistance (DeepSeek Harness) and reviewed, run and tested by the publisher. All bundled code is original under Apache-2.0.
+> AI-assisted: the framework code, docs and store thumbnail were produced with AI assistance (DeepSeek Harness) and reviewed, run and tested by the publisher. All bundled code is original under MITNC-1.0.
 
 ## Upload package
 
